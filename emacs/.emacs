@@ -179,7 +179,8 @@
 
 (use-package python
 	:ensure nil
-  :hook ((python-mode . my-python-mode-setup))
+  ;; python-base-mode-hook runs for both python-mode and python-ts-mode
+  :hook ((python-base-mode . my-python-mode-setup))
   :config
   (setq python-indent-offset 4)
   (defun my-python-mode-setup ()
@@ -191,7 +192,7 @@
 (defun my-python-recompile-key ()
   (local-set-key (kbd "C-x C-e") #'recompile))
 
-(add-hook 'python-mode-hook #'my-python-recompile-key)
+(add-hook 'python-base-mode-hook #'my-python-recompile-key)
 
 (use-package helm
 	:ensure t
@@ -594,6 +595,14 @@
 												 (local-set-key (kbd "<backspace>") #'backward-delete-char))
 										 ))
 
+;; used instead of csharp-mode once the c-sharp grammar is installed (see treesit below);
+;; my/csharp-annotation-indent is cc-mode only, tree-sitter indents attributes itself
+;; csharp-ts-mode lives in csharp-mode.el, so there's no package of its own to use-package
+(add-hook 'csharp-ts-mode-hook
+					(lambda ()
+						(setq-local indent-tabs-mode t)
+						(setq-local csharp-ts-mode-indent-offset 2)))
+
 (use-package eglot-csharp
   :vc (:url "https://github.com/razzmatazz/eglot-csharp"
 						:rev :newest)
@@ -702,10 +711,22 @@
 	  (typescript . ("https://github.com/tree-sitter/tree-sitter-typescript" "v0.20.3" "typescript/src"))
 	  (tsx . ("https://github.com/tree-sitter/tree-sitter-typescript" "v0.20.3" "tsx/src"))
 	  (ruby . ("https://github.com/tree-sitter/tree-sitter-ruby"))
-	  (rust . ("https://github.com/tree-sitter/tree-sitter-rust"))
+	  ;; rust and c-sharp pinned: newer grammar releases break Emacs 30's ts-modes
+	  (rust . ("https://github.com/tree-sitter/tree-sitter-rust" "v0.21.2"))
+	  (c-sharp . ("https://github.com/tree-sitter/tree-sitter-c-sharp" "v0.20.0"))
 	  (sql . ("https://github.com/m-novikov/tree-sitter-sql"))
 	  (toml . ("https://github.com/tree-sitter/tree-sitter-toml"))
 	  (zig . ("https://github.com/GrayJack/tree-sitter-zig"))))
+
+  ;; open files in the tree-sitter mode when its grammar is installed,
+  ;; otherwise fall back to the regular mode
+  (dolist (remap '((python-mode python-ts-mode python)
+                   (json-mode json-ts-mode json)
+                   (rust-mode rust-ts-mode rust)
+                   (csharp-mode csharp-ts-mode c-sharp)))
+    (pcase-let ((`(,mode ,ts-mode ,lang) remap))
+      (when (treesit-language-available-p lang)
+        (add-to-list 'major-mode-remap-alist (cons mode ts-mode)))))
   )
 
 (use-package company
@@ -779,6 +800,12 @@
   :bind
   (:map rust-mode-map
 	("C-x C-e" . recompile)))
+
+(use-package rust-ts-mode
+	:ensure nil
+	:bind
+	(:map rust-ts-mode-map
+				("C-x C-e" . recompile)))
 
 (use-package web-mode
 	:ensure t
