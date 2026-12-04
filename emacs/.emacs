@@ -115,6 +115,7 @@
   (delete-selection-mode 1)
   (global-hl-line-mode 1)
   (global-auto-revert-mode 1)
+  (which-key-mode 1)
   (blink-cursor-mode -1)
   (fringe-mode 8)
 	(column-number-mode 1)
@@ -125,11 +126,6 @@
   (when (eq system-type 'windows-nt)
 		(add-to-list 'default-frame-alist
 								 '(font . "JetBrains Mono SemiBold-10.5")))
-
-	:custom
-	(custom-safe-themes
-   '("4f8dce32da76340dd5ea39890fd63bed06b444f3bb55cd66aa4e6d465721f88a"
-		 default))
 
   :bind
   (("C-r" . replace-string)
@@ -152,7 +148,6 @@
 
   :hook
   ((prog-mode . display-line-numbers-mode)
-   (prog-mode . column-number-mode)
    (prog-mode . display-fill-column-indicator-mode)))
 
 (use-package exec-path-from-shell
@@ -162,9 +157,6 @@
 	(exec-path-from-shell-arguments '("-l"))
   :config
   (exec-path-from-shell-initialize))
-
-(use-package indicators
-  :ensure t)
 
 (use-package swiper
 	:ensure t
@@ -185,7 +177,6 @@
   (setq python-indent-offset 4)
   (defun my-python-mode-setup ()
     (interactive)
-    (setq-local flycheck-disabled-checkers '(python-pylint python-flake8))
     (setq-local python-indent-offset 4))
   )
 
@@ -252,8 +243,6 @@
 	  ("j" "Journal" entry (file+olp+datetree "~/RoamNotes/journal.org")
 	   "* %?\nEntered on %U\n  %i\n  %a")))
   :config
-  (defvar org-capture-templates)
-  (defvar org-agenda-timegrid-use-ampm)
 	(org-babel-do-load-languages
 	 'org-babel-load-languages
 	 '((emacs-lisp . t)
@@ -288,11 +277,12 @@
 (use-package org-roam
   :defer t
   :ensure t
+  :init
+  ;; start syncing the db shortly after startup instead of on the first org-roam
+  ;; command, so notes edited before then still get indexed (loads org-roam once idle)
+  (run-with-idle-timer 2 nil #'org-roam-db-autosync-mode 1)
   :config
-  (org-roam-db-autosync-mode 1)
   (require 'org-roam-dailies)
-  (defvar org-mode-map)
-  (defvar org-roam-dailies-map)
   :custom
   (org-roam-directory "~/RoamNotes")
   (org-roam-dailies-directory "journal/")
@@ -755,10 +745,6 @@
    'company-keywords-alist
    (append '(gdshader-mode)
            gdshader-all-keywords)))
-
-(use-package slime
-	:ensure t
-	:commands slime)
 
 (use-package js-ts-mode
   :ensure nil
