@@ -1,4 +1,4 @@
-;;; package --- Summary
+;;; .emacs --- personal config -*- lexical-binding: t -*-
 ;; emacs config
 
 ;;; Commentary:
@@ -56,13 +56,12 @@
 
 ;; insert a python code block into an org file
 (defun pyorg ()
-  "Append STRING to the end of BUFFER."
+  "Insert a python src block at point and leave point inside it."
   (interactive)
-  (with-current-buffer (current-buffer)
-    (save-excursion
-      (insert "#+begin_src python /usr/local/bin/python3 \
-:results output\n\n#+end_src\n#+RESULTS:")))
-  (forward-char 12))
+  (insert (format "#+begin_src python :python %s :results output\n"
+                  (or (executable-find "python3") "python3")))
+  (save-excursion
+    (insert "\n#+end_src\n")))
 
 (defun scroll-up-by (arg)
   "Scroll document up by ARG lines."
@@ -220,9 +219,6 @@
   (helm-ff-file ((t (:foreground "lightgrey"))))
   (helm-selection ((t (:background "gray27" :distant-foreground "white")))))
 
-(use-package multiple-cursors
-	:ensure t)
-
 (use-package ivy
 	:ensure t
 	:defer t
@@ -238,7 +234,7 @@
 	:custom
 	(org-directory "~/RoamNotes")
 	(org-agenda-files '("~/RoamNotes/todo.org"))
-	(org-default-notes-file (concat org-directory "~/RoamNotes/notes.org"))
+	(org-default-notes-file (expand-file-name "notes.org" org-directory))
 	(org-agenda-timegrid-use-ampm 1)
 	(org-hide-emphasis-markers t)
 	(org-ctrl-k-protect-subtree 'error)
@@ -252,7 +248,7 @@
 	(org-capture-templates
 	'(("t" "Todo" entry (file+headline "~/RoamNotes/todo.org" "Tasks")
 	   "* TODO %?\n  %i\n  %a")
-	  ("j" "Journal" entry (file+datetree "~/RoamNotes/journal.org")
+	  ("j" "Journal" entry (file+olp+datetree "~/RoamNotes/journal.org")
 	   "* %?\nEntered on %U\n  %i\n  %a")))
   :config
   (defvar org-capture-templates)
@@ -264,17 +260,16 @@
 		 (python . t)
 		 (C . t)))
   :bind
-  ("C-c l" . org-store-link)
-  ("C-c a" . org-agenda)
-  ("C-c c" . org-capture)
-  ("C-c q" . org-tags-view)
+  (("C-c l" . org-store-link)
+   ("C-c a" . org-agenda)
+   ("C-c c" . org-capture)
+   ("C-c q" . org-tags-view)
+   :map org-mode-map
+   ("M-." . org-open-at-point)
+   ("M-," . org-mark-ring-goto))
   :hook
   ((org-mode . auto-fill-mode)
-   (org-mode . display-fill-column-indicator-mode)
-   (org-mode . (lambda () (local-set-key "\M-." 'org-open-at-point)))
-   (org-mode . (lambda () (local-set-key "\M-," 'org-mark-ring-goto))))
-  :custom-face
-  )
+   (org-mode . display-fill-column-indicator-mode)))
 
 (use-package org-agenda
   :defer t
@@ -293,12 +288,12 @@
   :defer t
   :ensure t
   :config
-  (org-roam-db-autosync-enable)
+  (org-roam-db-autosync-mode 1)
   (require 'org-roam-dailies)
   (defvar org-mode-map)
   (defvar org-roam-dailies-map)
   :custom
-  (org-roam-directory "~/RoamNotes" "~/RoamNotes/rolodex")
+  (org-roam-directory "~/RoamNotes")
   (org-roam-dailies-directory "journal/")
   (org-roam-complete-everywhere t)
   (org-roam-capture-templates
@@ -455,11 +450,6 @@
   :hook
   (markdown-mode . auto-fill-mode))
 
-(use-package focus
-  :defer t
-  :custom-face
-  (focus-unfocused ((t (:foreground "gray35")))))
-
 (use-package multiple-cursors
 	:ensure t
   :bind
@@ -511,61 +501,98 @@
   (apply original-handler operation args))
 
 (use-package eglot
-  :ensure nil
+	:ensure nil
 	:defer t
+
+	:preface
+	;; eglot reports diagnostics through flymake, so flycheck would only duplicate
+	;; them; turn it off while eglot manages the buffer and back on when it stops
+	(defun my/flycheck-off-under-eglot ()
+		(if (eglot-managed-p)
+				(when (bound-and-true-p flycheck-mode)
+					(flycheck-mode -1))
+			(my-enable-flycheck)))
+
+	:hook
+	(eglot-managed-mode . my/flycheck-off-under-eglot)
 
 	;; change size to 2000000 when debugging
 	;; back to 0 when done
-  :custom
-  (eglot-events-buffer-config
-   '(:size 0 :format full))
+	:custom
+	(eglot-events-buffer-config
+	 '(:size 0 :format full))
 
-  (eglot-ignored-server-capabilities
-   '(
+	(eglot-ignored-server-capabilities
+	 '(
 		 :inlayHintProvider
 		 :documentOnTypeFormattingProvider
 		 ))
 
-  :config
-  (add-to-list
-   'eglot-server-programs
-   '((rust-ts-mode rust-mode)
-     . ("rust-analyzer"
-        :initializationOptions
-        (:check (:command "clippy")))))
+	:config
+	(add-to-list
+	 'eglot-server-programs
+	 '((rust-ts-mode rust-mode)
+		 . ("rust-analyzer"
+				:initializationOptions
+				(:check (:command "clippy")))))
 
-  (add-to-list
-   'eglot-server-programs
-   '((rjsx-mode
-      js-mode
-      js2-mode
-      js-ts-mode
-      tsx-ts-mode
-      typescript-ts-mode
-      typescript-mode
-      web-mode)
-     . ("typescript-language-server" "--stdio")))
+	(add-to-list
+	 'eglot-server-programs
+	 '((rjsx-mode
+			js-mode
+			js2-mode
+			js-ts-mode
+			tsx-ts-mode
+			typescript-ts-mode
+			typescript-mode
+			web-mode)
+		 . ("typescript-language-server" "--stdio")))
 
-  (add-to-list
-   'eglot-server-programs
-   '((c-mode c-ts-mode c++-mode c++-ts-mode)
-     . ("clangd")))
+	(add-to-list
+	 'eglot-server-programs
+	 '((c-mode c-ts-mode c++-mode c++-ts-mode)
+		 . ("clangd")))
 
-  ;; Important: advise `eglot-path-to-uri', not the obsolete
-  ;; `eglot--path-to-uri' alias.
-  (when (eq system-type 'windows-nt)
-    (advice-remove
-     'eglot-path-to-uri
-     #'my/windows-normalize-file-uri)
+	;; Important: advise `eglot-path-to-uri', not the obsolete
+	;; `eglot--path-to-uri' alias.
+	(when (eq system-type 'windows-nt)
+		(advice-remove
+		 'eglot-path-to-uri
+		 #'my/windows-normalize-file-uri)
 
-    (advice-add
-     'eglot-path-to-uri
-     :filter-return
-     #'my/windows-normalize-file-uri))
+		(advice-add
+		 'eglot-path-to-uri
+		 :filter-return
+		 #'my/windows-normalize-file-uri))
 
-  :custom-face
-  (eglot-highlight-symbol-face
-   ((t (:background "gray40")))))
+	:custom-face
+	(eglot-highlight-symbol-face
+	 ((t (:background "gray40")))))
+
+(defun my/csharp-annotation-indent (langelem)
+  (save-excursion
+    (goto-char (c-langelem-pos langelem))
+    (if (looking-at-p "^[[:space:]]*$")
+        (progn
+          (while (and (not (bobp))
+                      (looking-at-p "^[[:space:]]*$"))
+            (forward-line -1))
+          (current-indentation))
+      0)))
+
+(use-package csharp-mode
+	:mode "\\.cs\\'"
+	:hook (csharp-mode . (lambda ()
+												 (setq-local indent-tabs-mode t)
+												 (setq-local c-basic-offset 2)
+
+												 (c-set-offset
+													'annotation-top-cont
+													#'my/csharp-annotation-indent)
+
+												 (local-set-key (kbd "DEL") #'backward-delete-char)
+												 (local-set-key (kbd "<backspace>") #'backward-delete-char))
+										 ))
 
 (use-package eglot-csharp
   :vc (:url "https://github.com/razzmatazz/eglot-csharp"
@@ -714,10 +741,6 @@
 
 (use-package js-ts-mode
   :ensure nil
-  :bind
-  ("M-," . xref-go-back)
-  ("M-." . xref-find-definitions)
-  ("M-/" . xref-find-references)
   :mode ("\\.js\\'" "\\.jsx\\'"))
 
 (use-package typescript-ts-mode
@@ -772,7 +795,13 @@
 	:ensure t
   :mode "\\.json\\'")
 
-;; backups
-(setq backup-directory-alist '(("." . "./.~")))
+;; backups and lock files go in ~/.emacs.d instead of next to the edited file,
+;; so they don't show up in repos or get picked up by builds
+(let ((backups (locate-user-emacs-file "backups/"))
+      (locks (locate-user-emacs-file "locks/")))
+  (make-directory backups t)
+  (make-directory locks t)
+  (setq backup-directory-alist `(("." . ,backups))
+        lock-file-name-transforms `((".*" ,locks t))))
 
 ;;; .emacs ends here
