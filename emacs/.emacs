@@ -115,7 +115,6 @@
   (delete-selection-mode 1)
   (global-hl-line-mode 1)
   (global-auto-revert-mode 1)
-  (which-key-mode 1)
   (blink-cursor-mode -1)
   (fringe-mode 8)
 	(column-number-mode 1)
@@ -157,6 +156,16 @@
 	(exec-path-from-shell-arguments '("-l"))
   :config
   (exec-path-from-shell-initialize))
+
+(use-package which-key
+	:ensure nil
+	:custom
+	;; show the command a key really runs when a mode remaps it
+	;; (e.g. org's C-c C-n is org-next-visible-heading, not outline-next-visible-heading)
+	(which-key-compute-remaps t)
+	(which-key-max-description-length 40)
+	:config
+	(which-key-mode 1))
 
 (use-package swiper
 	:ensure t
@@ -256,7 +265,8 @@
    ("C-c q" . org-tags-view)
    :map org-mode-map
    ("M-." . org-open-at-point)
-   ("M-," . org-mark-ring-goto))
+   ("M-," . org-mark-ring-goto)
+   ("C-c p" . pyorg))
   :hook
   ((org-mode . auto-fill-mode)
    (org-mode . display-fill-column-indicator-mode)))
@@ -672,8 +682,6 @@
 	(treemacs-root-face ((t (:inherit font-lock-constant-face :foreground "burlywood1" :underline t :height 1.2))))
 	)
 
-;; keybindings
-(global-set-key (kbd "C-c p") 'pyorg)
 
 ;; (when (memq window-system '(mac ns x))
 ;;   (exec-path-from-shell-initialize))
